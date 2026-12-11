@@ -1,0 +1,204 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Headscale, a self-hosted
+    # Tailscale-compatible
+    # control server, packaged
+    # unmodified from the
+    # official
+    # headscale/headscale
+    # Docker Hub image,
+    # version-pinned to the
+    # v0.29.8 tag for amd64
+    # and arm64 (verified from
+    # the Docker Hub API), not
+    # latest. Headscale is
+    # BSD-3-Clause licensed
+    # (see
+    # upstream-LICENSE.txt) and
+    # the Headscale and
+    # Tailscale names are
+    # trademarks of their
+    # owners (see the .lang,
+    # disclosed in all 26
+    # languages). One
+    # container, built-in
+    # SQLite storage, no
+    # external database. The
+    # image is distroless (no
+    # shell), so configuration
+    # is supplied through
+    # HEADSCALE_ environment
+    # variables below instead
+    # of a seeded config file.
+    image: headscale/headscale:v0.29.8
+    container_name: __APP_ID__
+    restart: unless-stopped
+    command: ["serve"]
+    # The config folder is
+    # mounted at /etc/headscale
+    # so the administrator can
+    # add an optional
+    # config.yaml there (for
+    # example OIDC or policy
+    # settings); keys pinned by
+    # the HEADSCALE_
+    # environment variables
+    # below take precedence
+    # over that file. The lib
+    # folder holds the SQLite
+    # database and the Noise
+    # private key. Privacy:
+    # node names, IP
+    # addresses, public keys
+    # and the Noise private
+    # key live in these
+    # folders; back them up
+    # and keep them private
+    # (disclosed in the .lang
+    # in all 26 languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/etc/headscale
+      - /Volume1/DockerAppData/__APP_ID__/lib:/var/lib/headscale
+    # Control server only
+    # (8080 inside the
+    # container) at
+    # <NAS>:18506. There is NO
+    # web UI: the root page is
+    # blank, /health reports
+    # status, and the REST API
+    # requires an API key
+    # created with the
+    # headscale CLI inside the
+    # container; there is no
+    # default account or
+    # password. Traffic is
+    # plain unencrypted HTTP
+    # and the packaged
+    # server_url is the
+    # placeholder
+    # http://127.0.0.1:18506
+    # with MagicDNS base
+    # domain ts.example.com:
+    # use on a trusted LAN
+    # only, never expose this
+    # port directly to the
+    # internet, and put your
+    # own domain with an HTTPS
+    # reverse proxy (port 443
+    # strongly recommended by
+    # upstream) in front
+    # before production use
+    # (see the .lang, disclosed
+    # in all 26 languages).
+    # This is the only
+    # published port; metrics
+    # and gRPC stay on
+    # container loopback.
+    ports:
+      - "18506:8080"
+    # Timezone, a loopback
+    # proxy bypass and the
+    # HEADSCALE_ configuration
+    # (the distroless image
+    # has no shell to seed a
+    # config file). No
+    # credential is set here:
+    # Headscale has no default
+    # account; API keys and
+    # pre-auth keys are created
+    # by the administrator with
+    # the headscale CLI inside
+    # the container. The
+    # update check is disabled
+    # and local DNS override
+    # is off, so no third-party
+    # DNS servers are pushed
+    # to clients.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - HEADSCALE_SERVER_URL=http://127.0.0.1:18506
+      - HEADSCALE_LISTEN_ADDR=0.0.0.0:8080
+      - HEADSCALE_METRICS_LISTEN_ADDR=127.0.0.1:9090
+      - HEADSCALE_GRPC_LISTEN_ADDR=127.0.0.1:50443
+      - HEADSCALE_NOISE_PRIVATE_KEY_PATH=/var/lib/headscale/noise_private.key
+      - HEADSCALE_PREFIXES_V4=100.64.0.0/10
+      - HEADSCALE_PREFIXES_V6=fd7a:115c:a1e0::/48
+      - HEADSCALE_DERP_URLS=https://controlplane.tailscale.com/derpmap/default
+      - HEADSCALE_DERP_AUTO_UPDATE_ENABLED=true
+      - HEADSCALE_DISABLE_CHECK_UPDATES=true
+      - HEADSCALE_DATABASE_TYPE=sqlite
+      - HEADSCALE_DATABASE_SQLITE_PATH=/var/lib/headscale/db.sqlite
+      - HEADSCALE_DNS_BASE_DOMAIN=ts.example.com
+      - HEADSCALE_DNS_OVERRIDE_LOCAL_DNS=false
+      - HEADSCALE_UNIX_SOCKET=/var/run/headscale/headscale.sock
+    # user: "0:0" is explicit
+    # because the official
+    # distroless image itself
+    # runs as root (USER 0 in
+    # the image config) and
+    # ships no shell or
+    # privilege-drop tool; the
+    # single headscale binary
+    # is the only process. No
+    # privileged mode, host
+    # networking or device
+    # access is needed (8080
+    # is above the privileged
+    # port range).
+    user: "0:0"
+    # Third-party connection
+    # disclosure: at startup
+    # and every 3 hours
+    # Headscale fetches the
+    # DERP relay map from
+    # https://controlplane.tailscale.com/derpmap/default
+    # (the upstream default),
+    # and Tailscale clients
+    # connect to those DERP
+    # relays when direct
+    # connections fail; the
+    # server does not start if
+    # no DERP map can be
+    # loaded. Only if the
+    # administrator configures
+    # them in config.yaml does
+    # it contact an OpenID
+    # Connect provider or
+    # Let's Encrypt. The
+    # update check is disabled
+    # above and logtail is off
+    # by default; no analytics
+    # or telemetry. Privacy:
+    # node names, IP
+    # addresses and public
+    # keys are stored in the
+    # SQLite database and the
+    # Noise private key in the
+    # data folder. This is
+    # disclosed in the .lang
+    # in all 26 languages.
+    # Healthcheck: the
+    # distroless image has no
+    # curl or wget; the probe
+    # is the binary's own
+    # health command over its
+    # unix socket, as in the
+    # official container docs.
+    # start_period covers the
+    # first-start database and
+    # key creation and the
+    # DERP map fetch.
+    healthcheck:
+      test: ["CMD", "/ko-app/headscale", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+x-app-meta:
+  web:
+    port: 18506
+    protocol: http
