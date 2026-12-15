@@ -133,22 +133,24 @@ services:
       - HEADSCALE_DATABASE_SQLITE_PATH=/var/lib/headscale/db.sqlite
       - HEADSCALE_DNS_BASE_DOMAIN=ts.example.com
       - HEADSCALE_DNS_OVERRIDE_LOCAL_DNS=false
-      - HEADSCALE_UNIX_SOCKET=/var/run/headscale/headscale.sock
-    # user: "0:0" is explicit
-    # because the official
-    # distroless image itself
-    # runs as root (USER 0 in
-    # the image config) and
-    # ships no shell or
-    # privilege-drop tool; the
-    # single headscale binary
-    # is the only process. No
-    # privileged mode, host
-    # networking or device
-    # access is needed (8080
-    # is above the privileged
-    # port range).
-    user: "0:0"
+      - HEADSCALE_UNIX_SOCKET=/var/lib/headscale/headscale.sock
+    # user: "1000:1000": the official
+    # distroless image itself runs as
+    # root (USER 0 in the image config)
+    # and ships no shell or
+    # privilege-drop tool, but the
+    # single headscale binary only
+    # writes to the mounted app data
+    # folders, which the TOS installer
+    # hands to uid 1000, so it runs
+    # unprivileged. The Unix socket
+    # was moved under /var/lib/headscale
+    # because /var/run is not writable
+    # for uid 1000. No privileged mode,
+    # host networking or device access
+    # is needed (8080 is above the
+    # privileged port range).
+    user: "1000:1000"
     # Third-party connection
     # disclosure: at startup
     # and every 3 hours
